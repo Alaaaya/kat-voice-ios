@@ -26,6 +26,7 @@ public final class KatAudioUnit: AVSpeechSynthesisProviderAudioUnit {
     private var pcm = [Float]()
     private var cursor = 0
     private var generation: UInt64 = 0
+    private var synthesizing = false
     private let bus: AUAudioUnitBus
     private var buses: AUAudioUnitBusArray!
     public override init(componentDescription: AudioComponentDescription,
@@ -45,6 +46,7 @@ public final class KatAudioUnit: AVSpeechSynthesisProviderAudioUnit {
         state.lock()
         generation &+= 1
         let ticket = generation
+        synthesizing = true
         pcm = []
         cursor = 0
         state.unlock()
@@ -69,12 +71,13 @@ public final class KatAudioUnit: AVSpeechSynthesisProviderAudioUnit {
             if output.count > 24000 * 120 { break }
         }
         state.lock()
-        if generation == ticket { pcm = output; cursor = 0 }
+        if generation == ticket { pcm = output; cursor = 0; synthesizing = false }
         state.unlock()
     }
     public override func cancelSpeechRequest() {
         state.lock()
         generation &+= 1
+        synthesizing = false
         pcm = []
         cursor = 0
         state.unlock()
@@ -101,7 +104,7 @@ public final class KatAudioUnit: AVSpeechSynthesisProviderAudioUnit {
                 }
                 self.cursor += n
             }
-            if self.cursor >= self.pcm.count { flags.pointee.insert(.offlineUnitRenderAction_Complete) }
+            if !self.synthesizing && self.cursor >= self.pcm.count { flags.pointee.insert(.offlineUnitRenderAction_Complete) }
             return noErr
         }
     }
