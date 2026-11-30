@@ -1,0 +1,41 @@
+name: Unsigned prototype
+on:
+  workflow_dispatch:
+  push:
+    branches: ["mirsa/**"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: bash scripts/prepare.sh
+      - run: xcodegen generate
+      - name: Compile only
+        run: |
+          set -o pipefail
+          xcodebuild -project KatVoice.xcodeproj -scheme KatVoice -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee build.log
+      - name: Verify and package
+        run: |
+          test -f build/Build/Products/Release-iphoneos/KatVoice.app/PlugIns/KatSpeech.appex/KatSpeech
+          test -f build/Build/Products/Release-iphoneos/KatVoice.app/PlugIns/KatSpeech.appex/Voice/model.int8.onnx
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/KatVoice.app Payload/
+          ditto -c -k --keepParent Payload Mirsa.ipa
+          shasum -a 256 Mirsa.ipa | tee SHA256.txt
+          unzip -l Mirsa.ipa > contents.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KatVoice-unsigned
+          path: |
+            Mirsa.ipa
+            SHA256.txt
+            contents.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compile-log
+          path: build.log

@@ -1,0 +1,8 @@
+Vendor/
+Extension/Voice/
+build/
+Payload/
+*.ipa
+*.xcresult
+*.xcodeproj/
+.DS_Store
